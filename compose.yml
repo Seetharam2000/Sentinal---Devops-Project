@@ -1,0 +1,24 @@
+services:
+  demo-service:
+    build: ./service
+    environment:
+      DEMO_TOKEN: local-demo
+    ports:
+      - "8000:8000"
+
+  detector:
+    build: ./service
+    command: ["python", "detector.py"]
+    environment:
+      PROMETHEUS_URL: http://prometheus:9090
+    depends_on:
+      - prometheus
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    depends_on:
+      - demo-service

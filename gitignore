@@ -1,0 +1,6 @@
+@'
+__pycache__/
+*.py[cod]
+.env
+.venv/
+'@ | Set-Content -Encoding utf8 .gitignore
