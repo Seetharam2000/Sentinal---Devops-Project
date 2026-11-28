@@ -40,5 +40,15 @@ jobs:
       - name: Run unit tests
         run: python -m pytest -q
 
+      - name: Validate JSON dashboard
+        run: python -m json.tool grafana/dashboards/sentinels-overview.json > /dev/null
+
       - name: Validate Docker Compose configuration
-        run: docker compose config --quiet
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+
+      - name: Validate Prometheus configuration and alert rules
+        run: |
+          docker run --rm -v "$PWD/prometheus:/etc/prometheus:ro" --entrypoint /bin/promtool prom/prometheus:v3.13.5 check config /etc/prometheus/prometheus.yml
+          docker run --rm -v "$PWD/prometheus:/etc/prometheus:ro" --entrypoint /bin/promtool prom/prometheus:v3.13.5 check rules /etc/prometheus/alerts.yml
