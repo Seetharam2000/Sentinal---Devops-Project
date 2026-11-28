@@ -3,7 +3,7 @@ services:
     build:
       context: ./service
     environment:
-      DEMO_TOKEN: \${DEMO_TOKEN:?Copy .env.example to .env and set DEMO_TOKEN}
+      DEMO_TOKEN: ${DEMO_TOKEN:?Copy .env.example to .env and set DEMO_TOKEN}
     ports:
       - "8000:8000"
     restart: unless-stopped
@@ -54,9 +54,9 @@ services:
     command: ["python", "-u", "detector.py"]
     environment:
       PROMETHEUS_URL: http://prometheus:9090
-      CHECK_EVERY_SECONDS: \${CHECK_EVERY_SECONDS:-15}
-      ERROR_RATE_THRESHOLD: \${ERROR_RATE_THRESHOLD:-0.20}
-      LOG_LEVEL: \${LOG_LEVEL:-INFO}
+      CHECK_EVERY_SECONDS: ${CHECK_EVERY_SECONDS:-15}
+      ERROR_RATE_THRESHOLD: ${ERROR_RATE_THRESHOLD:-0.20}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
     depends_on:
       prometheus:
         condition: service_healthy
@@ -65,8 +65,8 @@ services:
   grafana:
     image: grafana/grafana:13.3.2
     environment:
-      GF_SECURITY_ADMIN_USER: \${GRAFANA_ADMIN_USER:-admin}
-      GF_SECURITY_ADMIN_PASSWORD: \${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_SERVER_ENABLE_GZIP: "true"
     ports:
