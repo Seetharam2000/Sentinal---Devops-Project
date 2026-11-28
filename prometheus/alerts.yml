@@ -1,0 +1,45 @@
+groups:
+  - name: sentinels-service-alerts
+    rules:
+      - alert: SentinelServiceDown
+        expr: up{job="sentinel-demo"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: sentinels
+        annotations:
+          summary: "Sentinels demo service is unavailable"
+          description: "Prometheus cannot scrape the demo service for more than one minute."
+
+      - alert: SentinelHighErrorRate
+        expr: |
+          (
+            sum(rate(sentinel_demo_requests_total{status="500"}[5m]))
+            /
+            clamp_min(sum(rate(sentinel_demo_requests_total[5m])), 0.001)
+          ) > 0.20
+          and
+          sum(rate(sentinel_demo_requests_total[5m])) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+          service: sentinels
+        annotations:
+          summary: "Sentinels HTTP 5xx rate is elevated"
+          description: "The 5xx response ratio has exceeded 20% for at least two minutes."
+
+      - alert: SentinelHighP95Latency
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (
+              rate(sentinel_demo_request_duration_seconds_bucket[5m])
+            )
+          ) > 1
+        for: 2m
+        labels:
+          severity: warning
+          service: sentinels
+        annotations:
+          summary: "Sentinels p95 latency is above one second"
+          description: "The p95 request duration has exceeded one second for at least two minutes."
