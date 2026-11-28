@@ -3,7 +3,7 @@ services:
     build:
       context: ./service
     environment:
-      DEMO_TOKEN: ${DEMO_TOKEN:-local-demo}
+      DEMO_TOKEN: \${DEMO_TOKEN:?Copy .env.example to .env and set DEMO_TOKEN}
     ports:
       - "8000:8000"
     restart: unless-stopped
@@ -19,13 +19,14 @@ services:
       start_period: 10s
 
   prometheus:
-    image: prom/prometheus:v2.55.1
+    image: prom/prometheus:v3.13.5
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
       - "--storage.tsdb.path=/prometheus"
       - "--web.enable-lifecycle"
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
       - prometheus-data:/prometheus
     ports:
       - "9090:9090"
@@ -53,13 +54,45 @@ services:
     command: ["python", "-u", "detector.py"]
     environment:
       PROMETHEUS_URL: http://prometheus:9090
-      CHECK_EVERY_SECONDS: ${CHECK_EVERY_SECONDS:-15}
-      ERROR_RATE_THRESHOLD: ${ERROR_RATE_THRESHOLD:-0.20}
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      CHECK_EVERY_SECONDS: \${CHECK_EVERY_SECONDS:-15}
+      ERROR_RATE_THRESHOLD: \${ERROR_RATE_THRESHOLD:-0.20}
+      LOG_LEVEL: \${LOG_LEVEL:-INFO}
     depends_on:
       prometheus:
         condition: service_healthy
     restart: unless-stopped
 
+  grafana:
+    image: grafana/grafana:13.3.2
+    environment:
+      GF_SECURITY_ADMIN_USER: \${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: \${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_ENABLE_GZIP: "true"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    restart: unless-stopped
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - --quiet
+        - --tries=1
+        - -O
+        - /dev/null
+        - http://127.0.0.1:3000/api/health
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
 volumes:
   prometheus-data:
+  grafana-data:
