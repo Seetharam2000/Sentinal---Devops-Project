@@ -62,7 +62,7 @@ def test_demo_controls_accept_valid_token(
     )
     assert response.status_code == 200
     assert response.json() == {"failure_mode": "latency"}
-    assert main.FAILURES._value.get() == 2
+    assert main.failure_mode == "latency"
 
 
 def test_demo_controls_reject_unknown_mode(
