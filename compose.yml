@@ -1,24 +1,64 @@
 services:
   demo-service:
-    build: ./service
+    build:
+      context: ./service
     environment:
-      DEMO_TOKEN: local-demo
+      DEMO_TOKEN: ${DEMO_TOKEN:-local-demo}
     ports:
       - "8000:8000"
-
-  detector:
-    build: ./service
-    command: ["python", "detector.py"]
-    environment:
-      PROMETHEUS_URL: http://prometheus:9090
-    depends_on:
-      - prometheus
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   prometheus:
     image: prom/prometheus:v2.55.1
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--web.enable-lifecycle"
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
     ports:
       - "9090:9090"
+    restart: unless-stopped
     depends_on:
-      - demo-service
+      demo-service:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - --quiet
+        - --tries=1
+        - --spider
+        - http://127.0.0.1:9090/-/healthy
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  detector:
+    build:
+      context: ./service
+    command: ["python", "-u", "detector.py"]
+    environment:
+      PROMETHEUS_URL: http://prometheus:9090
+      CHECK_EVERY_SECONDS: ${CHECK_EVERY_SECONDS:-15}
+      ERROR_RATE_THRESHOLD: ${ERROR_RATE_THRESHOLD:-0.20}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  prometheus-data:
