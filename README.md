@@ -166,3 +166,27 @@ curl -i http://localhost:8000/readyz
 ```
 
 If the detector reports no data immediately after startup, generate traffic and wait for Prometheus to collect enough samples for the one-minute rate window.
+
+
+## Jenkins pipeline
+
+The repository includes a `Jenkinsfile` for a Jenkins agent with Python 3.12, Docker Engine, Docker Compose v2, and `curl` installed. The pipeline:
+
+1. Checks out the configured SCM revision.
+2. Installs development dependencies and runs compilation plus unit tests.
+3. Validates Compose configuration, builds the images, and starts the stack.
+4. Smoke-tests the FastAPI service, Prometheus readiness/scrape target, and Grafana health endpoint.
+5. Removes the isolated Jenkins Compose project and its volumes in the post-build cleanup.
+
+### Jenkins credentials
+
+Create two Jenkins credentials using **Secret text**:
+
+| Credential ID | Value |
+|---|---|
+| `sentinels-demo-token` | A long random token for the demo fault-injection endpoint |
+| `sentinels-grafana-admin-password` | A strong Grafana administrator password |
+
+Create a Pipeline job connected to this repository and use `Jenkinsfile` as the Script Path. The Jenkins agent must be allowed to execute Docker commands. Use a dedicated CI agent: the pipeline removes its own `sentinels-jenkins-ci` Compose project and volumes after each run.
+
+The Jenkins pipeline currently performs build and smoke-test validation; publishing images to a registry and deploying to a persistent environment are separate follow-on stages.
