@@ -146,7 +146,8 @@ The fault-injection endpoint is intended only for local experimentation. Do not 
 - [x] Provisioned Grafana dashboard
 - [x] Prometheus alert rules for availability, errors, and latency
 - [ ] Alertmanager notification routing
-- [ ] Jenkins pipeline and image publishing
+- [x] Jenkins build and smoke-test pipeline
+- [ ] Container image publishing and deployment automation
 - [ ] Container and dependency vulnerability scanning
 
 ## Troubleshooting
