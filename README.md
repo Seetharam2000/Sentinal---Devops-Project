@@ -1,6 +1,6 @@
 # Sentinels — DevOps Monitoring & Anomaly Detection
 
-Sentinels is a containerized observability demo. It instruments an HTTP service, collects application metrics with Prometheus, and runs a Python detector that warns when the observed HTTP error ratio crosses a configurable threshold.
+Sentinels is a containerized observability demo. It instruments an HTTP service, collects application metrics with Prometheus, evaluates alert rules, and visualizes service health in a pre-provisioned Grafana dashboard.
 
 ## Architecture
 
@@ -16,26 +16,39 @@ FastAPI demo service (:8000)
   '-- /admin/failure/{mode}  controlled demo fault injection
              |
              v
-Prometheus (:9090) <---- scrapes /metrics every 5 seconds
-             |
-             v
-Python detector ---- queries Prometheus every 15 seconds
+Prometheus (:9090) ----> Prometheus alert rules
+  |                         |
+  |                         '-- service down / high 5xx / p95 latency
+  |
+  '--> Python detector (threshold-based error-rate warning)
+  |
+  '--> Grafana (:3000) with provisioned Prometheus datasource + dashboard
 ```
 
 ## Requirements
 
 - Docker Engine
 - Docker Compose v2 (`docker compose`)
-- `curl` for the examples
+- `curl` for the examples below
 
-## Run locally
+## Configure and run locally
+
+Copy the environment template and replace both secrets with unique values:
+
+```bash
+cp .env.example .env
+```
+
+Then start the stack:
 
 ```bash
 docker compose up --build -d
 docker compose ps
 ```
 
-Service endpoints:
+Do not commit your `.env` file. It is excluded by `.gitignore`.
+
+## Service endpoints
 
 | URL | Purpose |
 |---|---|
@@ -46,8 +59,12 @@ Service endpoints:
 | http://localhost:8000/metrics | Prometheus metrics |
 | http://localhost:9090 | Prometheus UI |
 | http://localhost:9090/targets | Scrape target status |
+| http://localhost:9090/alerts | Prometheus alert rule status |
+| http://localhost:3000 | Grafana dashboard (bound to localhost only) |
 
-## Exercise the detector
+Grafana credentials are the values configured in `.env`. The dashboard is provisioned automatically under the **Sentinels** folder.
+
+## Exercise the detector and alerts
 
 Generate normal traffic:
 
@@ -55,11 +72,11 @@ Generate normal traffic:
 for i in $(seq 1 30); do curl -s http://localhost:8000/work; echo; done
 ```
 
-Enable controlled error mode (the default local demo token is shown):
+Enable controlled error mode. Replace the placeholder with the DEMO_TOKEN value from your `.env` file:
 
 ```bash
 curl -X POST \
-  -H "X-Demo-Token: local-demo" \
+  -H "X-Demo-Token: <your-DEMO_TOKEN>" \
   http://localhost:8000/admin/failure/errors
 ```
 
@@ -74,7 +91,7 @@ Reset the service:
 
 ```bash
 curl -X POST \
-  -H "X-Demo-Token: local-demo" \
+  -H "X-Demo-Token: <your-DEMO_TOKEN>" \
   http://localhost:8000/admin/failure/none
 ```
 
@@ -82,7 +99,7 @@ Try latency mode:
 
 ```bash
 curl -X POST \
-  -H "X-Demo-Token: local-demo" \
+  -H "X-Demo-Token: <your-DEMO_TOKEN>" \
   http://localhost:8000/admin/failure/latency
 ```
 
@@ -92,39 +109,52 @@ Stop the stack:
 docker compose down
 ```
 
-Use `docker compose down -v` only when you also want to delete the persisted Prometheus time-series volume.
+Use `docker compose down -v` only when you also want to delete the persisted Prometheus and Grafana data volumes.
+
+## Alert rules
+
+Prometheus evaluates three rules from `prometheus/alerts.yml`:
+
+| Alert | Condition | Hold duration |
+|---|---|---:|
+| `SentinelServiceDown` | Demo-service scrape target is down | 1 minute |
+| `SentinelHighErrorRate` | HTTP 5xx ratio exceeds 20% with sufficient traffic | 2 minutes |
+| `SentinelHighP95Latency` | p95 request latency exceeds 1 second | 2 minutes |
+
+The rules are visible in Prometheus at `/alerts`. Alertmanager notification routing is not configured yet; this milestone provides rule evaluation and dashboard visibility.
 
 ## Configuration
 
 | Variable | Default | Description |
 |---|---:|---|
-| `DEMO_TOKEN` | `local-demo` | Token required for demo fault injection |
-| `PROMETHEUS_URL` | `http://prometheus:9090` | Prometheus API URL |
+| `DEMO_TOKEN` | Required | Token required for demo fault injection |
+| `GRAFANA_ADMIN_USER` | `admin` | Grafana administrator username |
+| `GRAFANA_ADMIN_PASSWORD` | Required | Grafana administrator password |
 | `CHECK_EVERY_SECONDS` | `15` | Detector polling interval (minimum 5 seconds) |
-| `ERROR_RATE_THRESHOLD` | `0.20` | Error ratio that triggers a warning |
+| `ERROR_RATE_THRESHOLD` | `0.20` | Detector warning threshold |
 | `LOG_LEVEL` | `INFO` | Detector log verbosity |
 
-For local use, create a `.env` file and set a non-default `DEMO_TOKEN`. The fault-injection endpoint is intended only for local experimentation; do not expose it publicly without authentication, authorization, rate limiting, and network restrictions.
+The fault-injection endpoint is intended only for local experimentation. Do not expose it publicly without authentication, authorization, rate limiting, and network restrictions.
 
 ## Roadmap
 
 - [x] Containerized FastAPI workload
-- [x] Prometheus metrics and scrape configuration
+- [x] Prometheus metrics and persistent time-series storage
 - [x] Python error-rate detector
 - [x] Health/readiness endpoints and container health checks
-- [x] Persistent Prometheus storage
-- [ ] Grafana dashboards and alert rules
-- [ ] Unit and integration tests
-- [ ] GitHub Actions CI
+- [x] Automated tests and GitHub Actions CI
+- [x] Provisioned Grafana dashboard
+- [x] Prometheus alert rules for availability, errors, and latency
+- [ ] Alertmanager notification routing
 - [ ] Jenkins pipeline and image publishing
-- [ ] Dependency and container vulnerability scanning
+- [ ] Container and dependency vulnerability scanning
 
 ## Troubleshooting
 
 View logs:
 
 ```bash
-docker compose logs -f demo-service prometheus detector
+docker compose logs -f demo-service prometheus detector grafana
 ```
 
 Check health:
