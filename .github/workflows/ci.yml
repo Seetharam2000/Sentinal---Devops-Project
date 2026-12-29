@@ -1,0 +1,54 @@
+name: Sentinels CI
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test and validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            service/requirements.txt
+            service/requirements-dev.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r service/requirements-dev.txt
+
+      - name: Compile Python modules
+        run: python -m compileall -q service tests
+
+      - name: Run unit tests
+        run: python -m pytest -q
+
+      - name: Validate JSON dashboard
+        run: python -m json.tool grafana/dashboards/sentinels-overview.json > /dev/null
+
+      - name: Validate Docker Compose configuration
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+
+      - name: Validate Prometheus configuration and alert rules
+        run: |
+          docker run --rm -v "$PWD/prometheus:/etc/prometheus:ro" --entrypoint /bin/promtool prom/prometheus:v3.13.5 check config /etc/prometheus/prometheus.yml
+          docker run --rm -v "$PWD/prometheus:/etc/prometheus:ro" --entrypoint /bin/promtool prom/prometheus:v3.13.5 check rules /etc/prometheus/alerts.yml
